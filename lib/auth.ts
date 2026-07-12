@@ -1,10 +1,13 @@
 import { createHmac, timingSafeEqual } from "crypto";
 import { NextRequest, NextResponse } from "next/server";
+import { requireSecret } from "@/lib/env";
 
 // Session token: "<expiry_ms>.<hmac_sha256(expiry_ms, SESSION_SECRET)>"
 // Stateless — no DB, no in-memory store. Valid across restarts as long as secret is constant.
-const SECRET   = process.env.SESSION_SECRET   ?? "dev-session-secret-CHANGE-IN-PRODUCTION";
-const PASSWORD = process.env.ADMIN_PASSWORD   ?? "kinzocare2026";
+// Fails closed in production: refuses to boot rather than silently accept a
+// well-known default password/secret (both were previously hardcoded fallbacks).
+const SECRET   = requireSecret("SESSION_SECRET", "dev-session-secret-CHANGE-IN-PRODUCTION");
+const PASSWORD = requireSecret("ADMIN_PASSWORD", "kinzocare2026");
 const SESSION_MAX_MS = 24 * 60 * 60 * 1000; // 24h
 
 export function createAdminSession(): string {

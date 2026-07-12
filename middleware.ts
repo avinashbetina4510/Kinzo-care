@@ -1,12 +1,22 @@
 import { NextRequest, NextResponse } from "next/server";
+import { requireSecret } from "@/lib/env";
+import { buildCsp } from "@/lib/csp";
 
-// Default-deny gate for /api/*.
-// Every API route requires a valid admin session unless it is explicitly
-// listed here as public. Public routes carry their own credential
-// (connector token, family token, or OTP) and their own rate limits.
+// Two independent jobs share this one middleware (Next.js only runs one
+// middleware per request, so both live here rather than as separate files):
 //
-// Routes ALSO call requireAdmin() internally — this middleware is
-// defense in depth, not the only lock.
+// 1. Default-deny gate for /api/*.
+//    Every API route requires a valid admin session unless it is explicitly
+//    listed here as public. Public routes carry their own credential
+//    (connector token, family token, or OTP) and their own rate limits.
+//    Routes ALSO call requireAdmin() internally — this middleware is
+//    defense in depth, not the only lock.
+//
+// 2. Nonce-based CSP for every request (pages and APIs), per Next.js's
+//    documented pattern. The nonce is forwarded as a request header so
+//    Server Components can read it, and Next automatically applies it to
+//    its own inline/hydration scripts because it reads the nonce back out
+//    of the CSP response header.
 
 const PUBLIC_ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: /^\/api\/auth\//,                    methods: ["GET", "POST"] },           // NextAuth (Google sign-in)
@@ -23,7 +33,8 @@ const PUBLIC_ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: /^\/api\/booking-by-family-token$/,  methods: ["GET"] },                   // family token
 ];
 
-const SECRET = process.env.SESSION_SECRET ?? "dev-session-secret-CHANGE-IN-PRODUCTION";
+// Fails closed in production if SESSION_SECRET is unset (see lib/env.ts).
+const SECRET = requireSecret("SESSION_SECRET", "dev-session-secret-CHANGE-IN-PRODUCTION");
 const encoder = new TextEncoder();
 let cachedKey: CryptoKey | null = null;
 
@@ -58,18 +69,33 @@ async function verifySession(token: string | undefined): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
+  const nonce = crypto.randomUUID();
+  const csp = buildCsp(nonce);
 
-  const isPublic = PUBLIC_ROUTES.some(
-    (r) => r.pattern.test(pathname) && r.methods.includes(req.method)
-  );
-  if (isPublic) return NextResponse.next();
+  if (pathname.startsWith("/api/")) {
+    const isPublic = PUBLIC_ROUTES.some(
+      (r) => r.pattern.test(pathname) && r.methods.includes(req.method)
+    );
+    if (!isPublic) {
+      const ok = await verifySession(req.cookies.get("kz_session")?.value);
+      if (!ok) {
+        return NextResponse.json(
+          { error: "Unauthorized" },
+          { status: 401, headers: { "Content-Security-Policy": csp } }
+        );
+      }
+    }
+  }
 
-  const ok = await verifySession(req.cookies.get("kz_session")?.value);
-  if (ok) return NextResponse.next();
-
-  return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const requestHeaders = new Headers(req.headers);
+  requestHeaders.set("x-nonce", nonce);
+  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  response.headers.set("Content-Security-Policy", csp);
+  return response;
 }
 
 export const config = {
-  matcher: ["/api/:path*"],
+  // Runs on every request except static assets/images — CSP applies
+  // site-wide; the /api/* admin gate above only fires for API paths.
+  matcher: ["/((?!_next/static|_next/image|favicon.ico).*)"],
 };

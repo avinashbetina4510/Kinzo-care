@@ -17,6 +17,10 @@ const nextConfig = {
           { key: "Referrer-Policy",            value: "strict-origin-when-cross-origin" },
           // geolocation=(self) — connector live tracking on /track needs browser GPS
           { key: "Permissions-Policy",         value: "camera=(), microphone=(), geolocation=(self)" },
+          // 2 years, includeSubDomains, preload-eligible. Harmless over plain HTTP in dev — browsers
+          // only honor HSTS on responses actually served over HTTPS.
+          { key: "Strict-Transport-Security",  value: "max-age=63072000; includeSubDomains; preload" },
+          // Content-Security-Policy is set per-request in middleware.ts (nonce-based for script-src).
         ],
       },
       {
