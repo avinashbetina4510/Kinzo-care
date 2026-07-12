@@ -44,9 +44,17 @@ const CHECKPOINTS = [
 const PING_EVERY_MS = 20_000;
 
 export default function TrackPage({ params }: { params: { ref: string } }) {
-  const ref            = params.ref.toUpperCase();
-  const searchParams   = useSearchParams();
-  const connectorToken = searchParams.get("verify") ?? "";
+  const ref          = params.ref.toUpperCase();
+  const searchParams = useSearchParams();
+  // Captured once on mount (lazy initializer), not re-read from the live URL —
+  // see the scrub effect below, which removes ?verify= from the address bar
+  // right after this so the secret token doesn't linger in browser history.
+  const [connectorToken] = useState(() => searchParams.get("verify") ?? "");
+
+  useEffect(() => {
+    if (!connectorToken) return;
+    window.history.replaceState(null, "", window.location.pathname);
+  }, [connectorToken]);
 
   const [stage,      setStage]      = useState<Stage>("loading");
   const [booking,    setBooking]    = useState<BookingInfo | null>(null);

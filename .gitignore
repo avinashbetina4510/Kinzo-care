@@ -5,3 +5,4 @@ node_modules/
 *.db
 /lib/generated/prisma
 docker-compose.override.yml
+tsconfig.tsbuildinfo

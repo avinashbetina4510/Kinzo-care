@@ -3,38 +3,10 @@ import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
 import { parseBody, adminBookingCreateSchema } from "@/lib/validation";
 import { generateBookingRef, isUniqueViolation } from "@/lib/booking-ref";
+import { resolveDateRange } from "@/lib/dates";
 import { log } from "@/lib/logger";
 
 export const dynamic = "force-dynamic";
-
-function getDateRange(req: NextRequest) {
-  const sp         = req.nextUrl.searchParams;
-  const range      = sp.get("range");
-  const fromParam  = sp.get("from");
-  const toParam    = sp.get("to");
-
-  let from: Date | undefined;
-  let to:   Date | undefined;
-
-  if (fromParam) from = new Date(fromParam);
-  if (toParam)   { to = new Date(toParam); to.setHours(23, 59, 59, 999); }
-
-  if (range) {
-    const today = new Date(); today.setHours(0, 0, 0, 0);
-    if (range === "today")        { from = today; to = new Date(); }
-    else if (range === "yesterday") {
-      from = new Date(today); from.setDate(from.getDate() - 1);
-      to   = new Date(today); to.setMilliseconds(-1);
-    }
-    else if (range === "this_week")  { from = new Date(today); from.setDate(from.getDate() - from.getDay()); }
-    else if (range === "this_month") { from = new Date(today.getFullYear(), today.getMonth(), 1); }
-    else if (range === "last_7")     { from = new Date(today); from.setDate(from.getDate() - 6); }
-    else if (range === "last_30")    { from = new Date(today); from.setDate(from.getDate() - 29); }
-    else if (range === "last_90")    { from = new Date(today); from.setDate(from.getDate() - 89); }
-  }
-
-  return { from, to };
-}
 
 export async function GET(req: NextRequest) {
   const denied = requireAdmin(req);
@@ -44,7 +16,7 @@ export async function GET(req: NextRequest) {
     const sp     = req.nextUrl.searchParams;
     const status = sp.get("status");
     const search = sp.get("q");
-    const { from, to } = getDateRange(req);
+    const { from, to } = resolveDateRange(sp);
 
     const where: Record<string, unknown> = {};
     if (status) where.status = status;

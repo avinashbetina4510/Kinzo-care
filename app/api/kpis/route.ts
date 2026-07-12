@@ -1,57 +1,9 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { resolveDateRange } from "@/lib/dates";
 
 export const dynamic = "force-dynamic";
-
-function buildDateRange(sp: URLSearchParams): { from: Date; to: Date } {
-  const rangePreset = sp.get("range");
-  const fromParam = sp.get("from");
-  const toParam = sp.get("to");
-
-  const now = new Date();
-  const todayStart = new Date(now); todayStart.setHours(0, 0, 0, 0);
-
-  if (fromParam && toParam) {
-    const to = new Date(toParam); to.setHours(23, 59, 59, 999);
-    return { from: new Date(fromParam), to };
-  }
-
-  switch (rangePreset) {
-    case "today":
-      return { from: todayStart, to: now };
-    case "yesterday": {
-      const yStart = new Date(todayStart); yStart.setDate(yStart.getDate() - 1);
-      const yEnd = new Date(todayStart); yEnd.setMilliseconds(-1);
-      return { from: yStart, to: yEnd };
-    }
-    case "this_week": {
-      const wStart = new Date(todayStart); wStart.setDate(wStart.getDate() - wStart.getDay());
-      return { from: wStart, to: now };
-    }
-    case "last_week": {
-      const lwEnd = new Date(todayStart); lwEnd.setDate(lwEnd.getDate() - lwEnd.getDay()); lwEnd.setMilliseconds(-1);
-      const lwStart = new Date(lwEnd); lwStart.setDate(lwStart.getDate() - 6); lwStart.setHours(0,0,0,0);
-      return { from: lwStart, to: lwEnd };
-    }
-    case "this_month": {
-      const mStart = new Date(now.getFullYear(), now.getMonth(), 1);
-      return { from: mStart, to: now };
-    }
-    case "last_30": {
-      const l30 = new Date(todayStart); l30.setDate(l30.getDate() - 29);
-      return { from: l30, to: now };
-    }
-    case "last_90": {
-      const l90 = new Date(todayStart); l90.setDate(l90.getDate() - 89);
-      return { from: l90, to: now };
-    }
-    default: {
-      // All time
-      return { from: new Date("2020-01-01"), to: now };
-    }
-  }
-}
 
 function getPreviousPeriod(from: Date, to: Date): { from: Date; to: Date } {
   const duration = to.getTime() - from.getTime();
@@ -114,7 +66,9 @@ export async function GET(req: NextRequest) {
     const sp = req.nextUrl.searchParams;
     const compare = sp.get("compare") === "true";
 
-    const { from, to } = buildDateRange(sp);
+    // KPIs always need concrete bounds (for period-over-period comparison),
+    // so default an unbounded resolveDateRange() result to all-time.
+    const { from = new Date(0), to = new Date() } = resolveDateRange(sp);
     const current = await getKPIsForPeriod(from, to);
 
     let previous = null;

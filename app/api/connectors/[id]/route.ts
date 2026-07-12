@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { requireAdmin } from "@/lib/auth";
+import { parseBody, connectorUpdateSchema } from "@/lib/validation";
 import { log } from "@/lib/logger";
 
 export async function GET(req: NextRequest, { params }: { params: { id: string } }) {
@@ -22,18 +23,19 @@ export async function GET(req: NextRequest, { params }: { params: { id: string }
 export async function PUT(req: NextRequest, { params }: { params: { id: string } }) {
   const denied = requireAdmin(req);
   if (denied) return denied;
+
+  const { data, response } = await parseBody(req, connectorUpdateSchema);
+  if (response) return response;
+
   try {
-    const body = await req.json();
-    const { name, phone, languages, city, location, status } = body;
+    const { name, phone, languages, city, location, status } = data;
 
     const connector = await prisma.connector.update({
       where: { id: params.id },
       data: {
         ...(name !== undefined && { name }),
         ...(phone !== undefined && { phone }),
-        ...(languages !== undefined && {
-          languages: Array.isArray(languages) ? languages.join(",") : languages,
-        }),
+        ...(languages !== undefined && { languages }),
         ...(city !== undefined && { city }),
         ...(location !== undefined && { location }),
         ...(status !== undefined && { status }),

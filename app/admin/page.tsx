@@ -10,6 +10,7 @@ import {
   Activity, RefreshCw, Phone, MapPin, X,
   ArrowUpRight, ArrowDownRight, Minus, AlertTriangle, Navigation, Shield, Star, Flag,
 } from "lucide-react";
+import { DATE_RANGE_PRESETS } from "@/lib/dates";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 type BookingStatus = "PENDING" | "CONFIRMED" | "IN_PROGRESS" | "COMPLETED" | "CANCELLED";
@@ -90,16 +91,7 @@ const CONNECTOR_STATUS: Record<string, { label: string; color: string; bg: strin
   OFF_DUTY:  { label: "Off Duty",  color: "#6B7280", bg: "#F3F4F6" },
 };
 
-const RANGE_PRESETS = [
-  { label: "Today",      value: "today" },
-  { label: "Yesterday",  value: "yesterday" },
-  { label: "This Week",  value: "this_week" },
-  { label: "This Month", value: "this_month" },
-  { label: "Last 7",     value: "last_7" },
-  { label: "Last 30",    value: "last_30" },
-  { label: "Last 90",    value: "last_90" },
-  { label: "Custom",     value: "custom" },
-];
+const RANGE_PRESETS = DATE_RANGE_PRESETS;
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 function activityStyle(action: string): { Icon: typeof Activity; bg: string; color: string } {
@@ -110,6 +102,8 @@ function activityStyle(action: string): { Icon: typeof Activity; bg: string; col
   if (action.startsWith("BOOKING_IN_PROGRESS"))                         return { Icon: Navigation,    bg: "#EDE9FE", color: "#7C3AED" };
   if (action.startsWith("BOOKING_COMPLETED") || action.startsWith("CHECKPOINT")) return { Icon: CheckCircle2, bg: "#D1FAE5", color: "#059669" };
   if (action.startsWith("CONNECTOR"))                                   return { Icon: Users,         bg: "#FEF3E8", color: "#E87722" };
+  if (action === "ADMIN_LOGIN_FAILED")                                  return { Icon: Shield,        bg: "#FEE2E2", color: "#DC2626" };
+  if (action.startsWith("ADMIN_LOGIN") || action === "ADMIN_LOGOUT")    return { Icon: Shield,        bg: "#E0E7FF", color: "#4F46E5" };
   return { Icon: Activity, bg: "#F3F4F6", color: "#6B7280" };
 }
 
@@ -415,28 +409,27 @@ export default function AdminPage() {
       if (visitRes.ok) {
         const visits: Booking[] = await visitRes.json();
         setActiveVisits(Array.isArray(visits) ? visits : []);
-        // Fetch latest location and checkpoints for each active visit
+        // Latest location + checkpoints for all active visits in one request
+        // (previously one round-trip pair per visit — see git history for
+        // the N+1 version this replaced).
+        const refs = (Array.isArray(visits) ? visits : []).map((v) => v.ref);
         const locationMap: Record<string, { lat: number; lng: number; at: string; suspicious?: boolean } | null> = {};
         const cpMap: Record<string, Checkpoint[]> = {};
-        await Promise.all(
-          (Array.isArray(visits) ? visits : []).map(async (v) => {
-            try {
-              const [locRes, cpRes] = await Promise.all([
-                fetch(`/api/tracking?ref=${v.ref}`),
-                fetch(`/api/checkpoints?ref=${v.ref}`),
-              ]);
-              if (locRes.ok) {
-                const d = await locRes.json();
-                locationMap[v.ref] = d.ping
-                  ? { lat: d.ping.lat, lng: d.ping.lng, at: d.ping.createdAt, suspicious: d.ping.suspicious }
+        if (refs.length > 0) {
+          try {
+            const batchRes = await fetch(`/api/tracking/batch?refs=${refs.map(encodeURIComponent).join(",")}`);
+            if (batchRes.ok) {
+              const batch: Record<string, { ping: { lat: number; lng: number; createdAt: string; suspicious?: boolean } | null; checkpoints: Checkpoint[] }> = await batchRes.json();
+              for (const ref of refs) {
+                const entry = batch[ref];
+                locationMap[ref] = entry?.ping
+                  ? { lat: entry.ping.lat, lng: entry.ping.lng, at: entry.ping.createdAt, suspicious: entry.ping.suspicious }
                   : null;
+                cpMap[ref] = entry?.checkpoints ?? [];
               }
-              if (cpRes.ok) {
-                cpMap[v.ref] = await cpRes.json();
-              }
-            } catch { /* ignore */ }
-          })
-        );
+            }
+          } catch { /* ignore */ }
+        }
         setLiveLocations(locationMap);
         setCheckpointsMap(cpMap);
       }

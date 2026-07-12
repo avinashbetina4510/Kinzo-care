@@ -63,6 +63,22 @@ export const connectorSchema = z.object({
   status:    z.enum(connectorStatuses).optional(),
 });
 
+// PUT /api/connectors/[id] — same shape, every field optional. `languages`
+// accepts either a comma-joined string or a string array (the admin UI
+// sends both depending on the form control) and normalizes to a string.
+export const connectorUpdateSchema = z.object({
+  name:      z.string().trim().min(2).max(100).optional(),
+  phone:     phoneSchema.optional(),
+  languages: z
+    .union([z.string(), z.array(z.string())])
+    .transform((v) => (Array.isArray(v) ? v.join(",") : v))
+    .refine((v) => v.trim().length > 0, "Languages cannot be empty")
+    .optional(),
+  city:     z.string().trim().min(1).max(100).optional(),
+  location: z.string().trim().max(200).nullable().optional().or(z.literal("").transform(() => null)),
+  status:   z.enum(connectorStatuses).optional(),
+});
+
 export const contactSchema = z.object({
   name:     z.string().trim().min(2, "Name is too short").max(100),
   phone:    phoneSchema.optional().or(z.literal("").transform(() => undefined)),
