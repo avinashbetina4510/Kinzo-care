@@ -91,3 +91,38 @@ matches your comfort level before launch. If self-hosting Postgres via
 strategy (e.g. a scheduled `pg_dump` to object storage); the named volume
 `kinzo-pgdata` alone only protects against container restarts, not
 disk/host failure.
+
+## Go-live checklist
+
+Config and secrets:
+
+- [ ] `ADMIN_PASSWORD` set to a real, unique value (not the old documented default)
+- [ ] `SESSION_SECRET` and `NEXTAUTH_SECRET` generated fresh (`openssl rand -hex 32` each, different values)
+- [ ] `POSTGRES_PASSWORD` / `DATABASE_URL` point at the real production database
+- [ ] `NEXT_PUBLIC_APP_URL` and `NEXTAUTH_URL` set to the real domain
+- [ ] `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET` set, with the production domain's OAuth redirect URI added in Google Cloud Console
+- [ ] Twilio credentials rotated — the previous ones were exposed in a shared zip (see `UPGRADE.md`) — and `TWILIO_ACCOUNT_SID` / `TWILIO_AUTH_TOKEN` / `TWILIO_WHATSAPP_FROM` set to the rotated values
+- [ ] `ADMIN_ALERT_PHONE` set to the number that should receive automatic emergency alerts
+- [ ] `.env.local` confirmed not committed (already gitignored — double-check before the first push if this repo is freshly initialized)
+
+Infrastructure:
+
+- [ ] Hosting provider deployed per `DEPLOYMENT.md` (Render/Railway/etc.), pointed at this repo
+- [ ] Health check configured against `/api/health`
+- [ ] Uptime monitor configured against the same endpoint
+- [ ] Postgres backup retention confirmed (managed) or a backup job set up (self-hosted)
+- [ ] Custom domain + HTTPS verified working
+- [ ] CI workflow (`.github/workflows/ci.yml`) passing on the deploy branch; branch protection requiring it enabled once this repo has a GitHub remote
+
+Content and compliance:
+
+- [ ] Privacy policy and terms of service reviewed by an actual legal advisor — the current text (`app/(public)/privacy`, `app/(public)/terms`) hasn't had one and shouldn't be treated as legally vetted just because it reads plausibly
+- [ ] Contact details (`+91 94920 62113`, `care@healthconnectors.in`) confirmed still current
+- [ ] `sitemap.xml` / `robots.txt` re-checked once `NEXT_PUBLIC_APP_URL` is the final domain (both already derive from it automatically — see `app/sitemap.ts`, `app/robots.ts`)
+
+Not done in this pass, tracked for later (see `lib/rate-limit.ts` and `lib/watchdog.ts` for the in-code notes):
+
+- [ ] Redis-backed rate limiting — only needed if running more than one app replica
+- [ ] Dedicated watchdog worker or DB-level lock — same trigger condition
+- [ ] Sentry (or equivalent) error tracking
+- [ ] Playwright E2E wired into CI (needs a running app + seeded DB, not just `npm ci`)

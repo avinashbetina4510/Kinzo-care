@@ -2,95 +2,106 @@
 
 **Connecting Care. Simplifying Healthcare.**
 
+A booking-to-completion platform: public booking → admin assigns a
+connector → OTP-gated visit start → GPS-enforced live tracking with an
+automatic emergency watchdog → family tracking link → post-visit feedback.
+
 ## Setup
 
 ### Prerequisites
 
-Install Node.js (v18 or higher): https://nodejs.org
+- Node.js 20+
+- Docker (for Postgres locally)
 
-### Install & Run
+### Install & run
 
 ```bash
-cd kinzocare
 npm install
+npx prisma generate
+
+# Fill in real values — see .env.example for what each one does and how
+# to generate SESSION_SECRET/NEXTAUTH_SECRET. Never commit this file.
+cp .env.example .env.local
+
+docker compose up -d db      # Postgres only, bound to 127.0.0.1
+npx prisma migrate deploy
+npm run db:seed              # optional demo data (idempotent, safe to re-run)
+
 npm run dev
 ```
 
-Open http://localhost:3000
+Open http://localhost:3000. Admin dashboard is at `/admin` — the password
+is whatever you set as `ADMIN_PASSWORD` in `.env.local`. There is no
+default: in production, an unset `ADMIN_PASSWORD` or `SESSION_SECRET`
+makes the app refuse to serve requests rather than fall back to a known
+value (see `lib/env.ts`).
 
-### Admin Dashboard
-
-| | |
-|---|---|
-| URL | http://localhost:3000/admin |
-| Password | `kinzocare2026` |
-
-> The admin dashboard manages bookings, connectors, contacts, KPIs, and CSV exports.
-
-### Starting the Server (Recommended)
-
-Uses pm2 to keep the server stable on port 3000 always:
+### Tests
 
 ```bash
-export PATH="$HOME/.nvm/versions/node/v20.20.2/bin:$PATH"
-cd /Users/avinashb/kinzocare
-pm2 start ecosystem.config.js
+npm test              # Vitest unit tests
+npx playwright test    # E2E — needs the app running against a seeded DB;
+                       # see comments at the top of each file in e2e/
 ```
 
-To stop:
-```bash
-pm2 stop kinzocare
-```
-
-To restart:
-```bash
-pm2 restart kinzocare
-```
-
-### Build for Production
+### Build for production
 
 ```bash
 npm run build
 npm start
 ```
 
-## Project Structure
+Or via Docker (matches what's actually deployed — see `Dockerfile` and
+`docker-compose.yml`):
 
-```
-kinzocare/
-├── app/                    # Next.js App Router pages
-│   ├── layout.tsx          # Root layout (Navbar, Footer, WhatsApp FAB)
-│   ├── page.tsx            # Home page (all sections)
-│   ├── privacy/            # Privacy Policy page
-│   ├── terms/              # Terms of Service page
-│   └── globals.css         # Design system CSS
-├── components/
-│   ├── shared/             # Navbar, Footer, WhatsApp FAB
-│   └── marketing/          # All landing page sections
-│       ├── Hero.tsx
-│       ├── TrustStrip.tsx
-│       ├── ServiceCards.tsx
-│       ├── HowItWorks.tsx
-│       ├── ForFamilies.tsx
-│       ├── ConnectorSection.tsx
-│       ├── PricingTeaser.tsx
-│       └── ContactSection.tsx
-├── lib/utils.ts
-├── tailwind.config.ts      # KinZo brand colors and design tokens
-└── package.json
+```bash
+docker compose up -d --build
 ```
 
-## Brand Colors
+### Deploying
 
-| Name         | Hex       | Usage                          |
-|--------------|-----------|--------------------------------|
-| Orange       | `#E87722` | CTAs, logo, key headings       |
-| Navy         | `#1B3A4B` | Hero background, footer        |
-| Teal         | `#2AB5A0` | Highlights, icons, philosophy  |
-| Dark         | `#1A1A2E` | Body text                      |
-| Muted        | `#6B7280` | Secondary text                 |
+See `DEPLOYMENT.md` — covers hosting recommendation (and why, architecturally,
+it isn't Vercel), the environment variable checklist, health checks, and backups.
 
-## Contact Details (live in code)
+## Project structure
+
+```
+app/
+├── (public)/              # Marketing site, booking form, account pages
+├── admin/                 # Admin panel (page.tsx + components/admin/*)
+├── api/                   # Route handlers — see middleware.ts for the
+│                          #   admin-session gate and public-route allowlist
+├── track/[ref]/           # Connector-facing OTP + live-ride page
+├── family/[token]/        # Family-facing live tracking + feedback page
+└── globals.css            # Design tokens (CSS custom properties) + Tailwind layers
+
+components/
+├── admin/                 # Admin panel components (forms, cards, ui/ primitives)
+├── marketing/              # Landing page sections
+└── shared/                 # Navbar, Footer, WhatsApp FAB, Providers
+
+lib/                        # Auth, validation (zod), rate limiting, CSP,
+                             # date-range logic, CSV export, the live-location
+                             # watchdog, WhatsApp sending, logging
+
+prisma/                     # Schema + migrations (Postgres)
+e2e/                         # Playwright specs
+```
+
+## Brand colors
+
+Defined once as CSS custom properties in `app/globals.css` (`--orange`,
+`--teal`, `--navy`, `--dark`, `--muted`) and mirrored in `tailwind.config.ts`.
+
+| Name   | Hex       | Usage                         |
+|--------|-----------|--------------------------------|
+| Orange | `#E87722` | CTAs, logo, key headings       |
+| Navy   | `#1B3A4B` | Hero background, footer        |
+| Teal   | `#2AB5A0` | Highlights, icons, philosophy  |
+| Dark   | `#1A1A2E` | Body text                      |
+| Muted  | `#6B7280` | Secondary text                 |
+
+## Contact details (live in code)
 
 - Phone: +91 94920 62113
 - Email: care@healthconnectors.in
