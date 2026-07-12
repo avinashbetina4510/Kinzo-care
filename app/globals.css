@@ -27,8 +27,25 @@
   }
 
   ::selection {
-    background-color: #E87722;
+    background-color: var(--orange);
     color: white;
+  }
+
+  /* Respect the OS-level "reduce motion" accessibility setting for native
+     CSS animations/transitions (Tailwind's animate-ping/pulse/spin, and
+     any transition-*). Framer Motion's JS-driven animations are a separate
+     system not touched by CSS overrides — those are handled by
+     <MotionConfig reducedMotion="user"> in components/shared/Providers.tsx. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
   }
 }
 
@@ -101,7 +118,7 @@
 
 /* Focus visible for accessibility */
 :focus-visible {
-  outline: 2px solid #E87722;
+  outline: 2px solid var(--orange);
   outline-offset: 2px;
 }
 
@@ -128,7 +145,7 @@
   left: 0;
   width: 0;
   height: 2px;
-  background-color: #E87722;
+  background-color: var(--orange);
   transition: width 0.2s ease;
 }
 
@@ -146,14 +163,14 @@ img {
 
 /* Selection colour */
 ::selection {
-  background-color: #E87722;
+  background-color: var(--orange);
   color: #fff;
 }
 
 /* Premium scrollbar */
 ::-webkit-scrollbar        { width: 6px; }
 ::-webkit-scrollbar-track  { background: transparent; }
-::-webkit-scrollbar-thumb  { background: #2AB5A0; border-radius: 99px; }
+::-webkit-scrollbar-thumb  { background: var(--teal); border-radius: 99px; }
 ::-webkit-scrollbar-thumb:hover { background: #1B3A4B; }
 
 /* Text rendering */
@@ -173,7 +190,7 @@ body {
   top: 0;
   left: 0;
   height: 3px;
-  background: linear-gradient(90deg, #2AB5A0, #E87722, #2AB5A0);
+  background: linear-gradient(90deg, var(--teal), var(--orange), var(--teal));
   background-size: 200% 100%;
   animation: progress-shimmer 3s linear infinite;
   z-index: 9999;
@@ -244,7 +261,7 @@ body {
 
 /* ─── Gradient text ──────────────────────────────────── */
 .gradient-text-kinzo {
-  background: linear-gradient(135deg, #E87722 0%, #2AB5A0 100%);
+  background: linear-gradient(135deg, var(--orange) 0%, var(--teal) 100%);
   -webkit-background-clip: text;
   -webkit-text-fill-color: transparent;
   background-clip: text;
@@ -260,7 +277,7 @@ body {
 
 .step-progress-fill {
   height: 100%;
-  background: linear-gradient(90deg, #2AB5A0, #E87722);
+  background: linear-gradient(90deg, var(--teal), var(--orange));
   border-radius: 99px;
   transition: width 0.8s cubic-bezier(0.22, 1, 0.36, 1);
 }
@@ -281,7 +298,7 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 12px;
-  color: #2AB5A0;
+  color: var(--teal);
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.3em;

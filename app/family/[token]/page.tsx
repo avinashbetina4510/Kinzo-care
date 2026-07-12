@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useRef } from "react";
 import {
   CheckCircle2, Clock, MapPin, Phone, Loader2, AlertTriangle, Star, Send, Flag,
   Navigation, UserRound, ShieldCheck,
@@ -65,13 +65,26 @@ export default function FamilyPage({ params }: { params: { token: string } }) {
   const [reportNote,  setReportNote]  = useState("");
   const [reportState, setReportState] = useState<"idle" | "saving" | "done">("idle");
 
+  const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+
   const load = useCallback(async () => {
     try {
       const res = await fetch(`/api/booking-by-family-token?token=${token}`);
-      if (res.status === 410) { setExpired(true); setLoading(false); return; }
+      if (res.status === 410) {
+        setExpired(true);
+        setLoading(false);
+        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+        return;
+      }
       if (!res.ok) { setError(true); setLoading(false); return; }
-      setData(await res.json());
+      const fresh: FamilyData = await res.json();
+      setData(fresh);
       setError(false);
+      // Nothing more will change once the visit is complete — stop polling.
+      if (fresh.status === "COMPLETED" && pollRef.current) {
+        clearInterval(pollRef.current);
+        pollRef.current = null;
+      }
     } catch {
       setError(true);
     }
@@ -80,8 +93,10 @@ export default function FamilyPage({ params }: { params: { token: string } }) {
 
   useEffect(() => {
     load();
-    const id = setInterval(load, 30000);
-    return () => clearInterval(id);
+    pollRef.current = setInterval(load, 30000);
+    return () => {
+      if (pollRef.current) clearInterval(pollRef.current);
+    };
   }, [load]);
 
   async function submitFeedback() {
@@ -308,14 +323,14 @@ export default function FamilyPage({ params }: { params: { token: string } }) {
         <div className="bg-white rounded-2xl border border-[#E5E7EB] overflow-hidden"
           style={{ boxShadow: "0 1px 8px rgba(0,0,0,0.05)" }}>
           <p className="px-4 py-3.5 font-bold text-[#111827] text-[14px] border-b border-[#F3F4F6]">Visit Progress</p>
-          <div className="px-4 py-2">
+          <div className="px-4 py-2" role="list" aria-live="polite" aria-label="Visit progress timeline">
             {ALL_TYPES.map((type, idx) => {
               const cp = data.checkpoints.find((c) => c.type === type);
               const done = doneCps.has(type);
               const isCurrent = !done && type === currentStep && isLive;
               const isLastRow = idx === ALL_TYPES.length - 1;
               return (
-                <div key={type} className="flex gap-3.5">
+                <div key={type} className="flex gap-3.5" role="listitem">
                   {/* Rail */}
                   <div className="flex flex-col items-center">
                     <div className={`w-7 h-7 rounded-full flex items-center justify-center shrink-0 z-10 ${

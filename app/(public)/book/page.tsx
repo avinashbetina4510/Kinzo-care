@@ -294,6 +294,7 @@ export default function BookPage() {
 
         {/* Form card */}
         <form onSubmit={submit} noValidate
+          aria-describedby={state === "error" ? "booking-form-error" : undefined}
           className="bg-white rounded-3xl border border-[#E5E7EB] p-6 sm:p-8 space-y-5"
           style={{ boxShadow: "0 4px 24px rgba(27,58,75,0.08)" }}>
 
@@ -390,7 +391,8 @@ export default function BookPage() {
           </Field>
 
           {state === "error" && (
-            <div className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+            <div id="booking-form-error" role="alert"
+              className="flex items-start gap-2 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
               <AlertCircle size={15} className="text-red-500 shrink-0 mt-0.5" />
               <p className="text-red-600 text-[13px]">{error}</p>
             </div>

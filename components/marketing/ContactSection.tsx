@@ -284,7 +284,7 @@ export default function ContactSection() {
 
                     {/* Error */}
                     {formState === "error" && (
-                      <div className="flex items-center gap-2 text-red-600 text-[12px] bg-red-50 rounded-[10px] px-3 py-2">
+                      <div role="alert" className="flex items-center gap-2 text-red-600 text-[12px] bg-red-50 rounded-[10px] px-3 py-2">
                         <AlertCircle size={14} className="shrink-0" />
                         {errorMsg}
                       </div>
