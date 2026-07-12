@@ -15,6 +15,15 @@ automatic emergency watchdog → family tracking link → post-visit feedback.
 
 ### Install & run
 
+One command installs everything, starts Postgres, migrates, seeds demo
+data, and launches the dev server — see `REQUIREMENTS.md` for details:
+
+```bash
+npm run setup
+```
+
+Or step by step:
+
 ```bash
 npm install
 npx prisma generate

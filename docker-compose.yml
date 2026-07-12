@@ -14,9 +14,12 @@ services:
       timeout: 3s
       retries: 12
     # Bound to localhost only — lets you run `npx prisma migrate dev` and
-    # `npx prisma studio` from the VPS, but Postgres is never exposed publicly
+    # `npx prisma studio` from the VPS, but Postgres is never exposed publicly.
+    # Host port defaults to 5433, not the standard 5432, because 5432 is
+    # commonly already taken by another local/system Postgres instance —
+    # override with DB_PORT in .env.local if 5433 is also taken.
     ports:
-      - "127.0.0.1:5432:5432"
+      - "127.0.0.1:${DB_PORT:-5433}:5432"
     restart: unless-stopped
 
   app:

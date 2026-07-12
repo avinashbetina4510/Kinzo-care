@@ -9,7 +9,8 @@
     "lint": "next lint",
     "test": "vitest run",
     "test:watch": "vitest",
-    "db:seed": "tsx prisma/seed.ts"
+    "db:seed": "tsx prisma/seed.ts",
+    "setup": "./setup.sh"
   },
   "dependencies": {
     "@next-auth/prisma-adapter": "^1.0.7",
