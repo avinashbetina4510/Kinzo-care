@@ -1,0 +1,36 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: kinzo
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env.local}
+      POSTGRES_DB: kinzocare
+    volumes:
+      # Named volume — booking data survives container rebuilds and restarts
+      - kinzo-pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kinzo -d kinzocare"]
+      interval: 5s
+      timeout: 3s
+      retries: 12
+    # Bound to localhost only — lets you run `npx prisma migrate dev` and
+    # `npx prisma studio` from the VPS, but Postgres is never exposed publicly
+    ports:
+      - "127.0.0.1:5432:5432"
+    restart: unless-stopped
+
+  app:
+    build: .
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env.local
+    environment:
+      DATABASE_URL: postgresql://kinzo:${POSTGRES_PASSWORD}@db:5432/kinzocare
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  kinzo-pgdata:
