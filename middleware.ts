@@ -18,6 +18,7 @@ import { buildCsp } from "@/lib/csp";
 //    dynamic routes. (See lib/csp.ts for why this isn't nonce-based.)
 
 const PUBLIC_ROUTES: { pattern: RegExp; methods: string[] }[] = [
+  { pattern: /^\/api\/health$/,                   methods: ["GET"] },                   // uptime monitor / hosting provider health check
   { pattern: /^\/api\/auth\//,                    methods: ["GET", "POST"] },           // NextAuth (Google sign-in)
   { pattern: /^\/api\/me\//,                      methods: ["GET", "POST", "PUT"] },    // customer self-service (session-checked inside)
   { pattern: /^\/api\/admin\/session$/,           methods: ["GET", "POST", "DELETE"] }, // login/logout/check
