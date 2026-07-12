@@ -107,6 +107,12 @@ Config and secrets:
 
 Infrastructure:
 
+- [x] Deployment path verified end-to-end: `docker build` with zero env vars
+      configured (a fresh checkout's first build, before secrets are set in
+      the hosting dashboard) — confirmed it builds and, once run with real
+      env vars, migrates/boots/serves/health-checks cleanly. Also confirmed
+      the app fails closed (clean error, no crash) rather than accepting a
+      default admin password if `ADMIN_PASSWORD` is left unset at runtime.
 - [ ] Hosting provider deployed per `DEPLOYMENT.md` (Render/Railway/etc.), pointed at this repo
 - [ ] Health check configured against `/api/health`
 - [ ] Uptime monitor configured against the same endpoint
