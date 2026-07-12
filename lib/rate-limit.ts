@@ -1,8 +1,13 @@
 import { NextRequest, NextResponse } from "next/server";
 
 // Fixed-window in-memory rate limiter.
-// Correct for a single-container Docker deployment (one Node process).
-// If you ever scale to multiple app containers, swap the Map for Redis.
+// ponytail: correct only for a single Node process. Each container/replica
+// keeps its own counts, so running >1 app instance silently multiplies the
+// effective limit (e.g. 2 replicas behind a load balancer = 2x the stated
+// rate). Ceiling: fine up to whatever traffic one small container handles
+// comfortably. Upgrade path: swap the Map for Upstash Redis (or any shared
+// store) — same interface, same call sites, just persist `buckets`
+// externally instead of in-process.
 
 type Bucket = { count: number; resetAt: number };
 const buckets = new Map<string, Bucket>();

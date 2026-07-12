@@ -11,6 +11,17 @@ import { log } from "@/lib/logger";
 //                → WhatsApp alert to the company admin number and the family number
 //   on recovery  → the tracking route clears the flag and logs SIGNAL_RESTORED,
 //                  so a later second loss triggers a fresh alert.
+//
+// ponytail: this assumes exactly one process ever runs it. With >1 app
+// replica, every replica runs its own copy of this loop against the same
+// database, so each real signal-loss event gets alerted once per replica
+// (duplicate WhatsApp messages to the family and admin, not a missed
+// alert — the failure mode is noisy, not silent, but still wrong).
+// Ceiling: safe up to a single-instance deployment, which is what
+// DEPLOYMENT.md recommends today. Upgrade path: move this to a separate
+// single-instance worker process (so the web app can scale independently),
+// or take a DB-level lock (e.g. Postgres advisory lock) around each tick so
+// only one replica's check actually executes.
 
 const CHECK_EVERY_MS   = 60 * 1000;
 const SIGNAL_LOST_MS   = 4 * 60 * 1000;
