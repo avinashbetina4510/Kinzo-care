@@ -34,14 +34,18 @@ const PUBLIC_ROUTES: { pattern: RegExp; methods: string[] }[] = [
 ];
 
 // Fails closed in production if SESSION_SECRET is unset (see lib/env.ts).
-const SECRET = requireSecret("SESSION_SECRET", "dev-session-secret-CHANGE-IN-PRODUCTION");
+// Read lazily inside hmacKey(), not as a top-level const — see the matching
+// comment in lib/auth.ts for why: `next build` statically imports route
+// modules (and bundles middleware) at build time, before any request
+// exists to actually need this value.
 const encoder = new TextEncoder();
 let cachedKey: CryptoKey | null = null;
 
 async function hmacKey(): Promise<CryptoKey> {
   if (!cachedKey) {
+    const secret = requireSecret("SESSION_SECRET", "dev-session-secret-CHANGE-IN-PRODUCTION");
     cachedKey = await crypto.subtle.importKey(
-      "raw", encoder.encode(SECRET), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
+      "raw", encoder.encode(secret), { name: "HMAC", hash: "SHA-256" }, false, ["sign"]
     );
   }
   return cachedKey;
