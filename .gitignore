@@ -6,3 +6,5 @@ node_modules/
 /lib/generated/prisma
 docker-compose.override.yml
 tsconfig.tsbuildinfo
+/test-results
+/playwright-report

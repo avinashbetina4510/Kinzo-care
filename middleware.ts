@@ -12,11 +12,10 @@ import { buildCsp } from "@/lib/csp";
 //    Routes ALSO call requireAdmin() internally — this middleware is
 //    defense in depth, not the only lock.
 //
-// 2. Nonce-based CSP for every request (pages and APIs), per Next.js's
-//    documented pattern. The nonce is forwarded as a request header so
-//    Server Components can read it, and Next automatically applies it to
-//    its own inline/hydration scripts because it reads the nonce back out
-//    of the CSP response header.
+// 2. Content-Security-Policy header for every request (pages and APIs).
+//    Applied here rather than next.config.js's static headers() because
+//    middleware runs on every request uniformly for both static and
+//    dynamic routes. (See lib/csp.ts for why this isn't nonce-based.)
 
 const PUBLIC_ROUTES: { pattern: RegExp; methods: string[] }[] = [
   { pattern: /^\/api\/auth\//,                    methods: ["GET", "POST"] },           // NextAuth (Google sign-in)
@@ -69,8 +68,7 @@ async function verifySession(token: string | undefined): Promise<boolean> {
 
 export async function middleware(req: NextRequest) {
   const { pathname } = req.nextUrl;
-  const nonce = crypto.randomUUID();
-  const csp = buildCsp(nonce);
+  const csp = buildCsp();
 
   if (pathname.startsWith("/api/")) {
     const isPublic = PUBLIC_ROUTES.some(
@@ -87,9 +85,7 @@ export async function middleware(req: NextRequest) {
     }
   }
 
-  const requestHeaders = new Headers(req.headers);
-  requestHeaders.set("x-nonce", nonce);
-  const response = NextResponse.next({ request: { headers: requestHeaders } });
+  const response = NextResponse.next();
   response.headers.set("Content-Security-Policy", csp);
   return response;
 }

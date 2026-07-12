@@ -320,9 +320,11 @@ export default function AdminPage() {
             <input type={showPw ? "text" : "password"} value={pwInput}
               onChange={(e) => setPwInput(e.target.value)}
               onKeyDown={(e) => e.key === "Enter" && login()} placeholder="Password"
+              aria-label="Password" aria-invalid={pwError} autoComplete="current-password"
               className={`w-full px-4 py-3 rounded-xl border text-sm focus:outline-none transition-colors pr-10
                 ${pwError ? "border-red-400 bg-red-50" : "border-[#E5E7EB] focus:border-[#2AB5A0]"}`} />
-            <button onClick={() => setShowPw(!showPw)}
+            <button type="button" onClick={() => setShowPw(!showPw)}
+              aria-label={showPw ? "Hide password" : "Show password"}
               className="absolute right-3 top-1/2 -translate-y-1/2 text-[#9CA3AF] hover:text-[#374151]">
               {showPw ? <EyeOff size={16} /> : <Eye size={16} />}
             </button>

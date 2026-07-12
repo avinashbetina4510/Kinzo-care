@@ -6,12 +6,6 @@ import "./globals.css";
 import { LanguageProvider } from "@/contexts/LanguageContext";
 import Providers from "@/components/shared/Providers";
 
-// Note: middleware.ts sets a per-request CSP nonce (forwarded as the
-// `x-nonce` request header). Next.js applies it automatically to its own
-// inline/hydration scripts via the CSP response header — read
-// headers().get("x-nonce") here only if a future custom inline <script> or
-// <Script> tag needs it explicitly.
-
 const lora = Lora({
   subsets: ["latin"],
   variable: "--font-lora",
