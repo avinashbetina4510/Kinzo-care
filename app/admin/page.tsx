@@ -7,7 +7,7 @@ import {
   LayoutDashboard, Calendar, Users, MessageSquare, BarChart2, BookOpen,
   LogOut, Download, Plus, Search, Eye, EyeOff, Pencil, Trash2,
   CheckCircle2, Clock, XCircle, AlertCircle, TrendingUp, TrendingDown,
-  Activity, RefreshCw, Phone, MapPin, X,
+  Activity, RefreshCw, Phone, MapPin, X, Copy,
   ArrowUpRight, ArrowDownRight, Minus, AlertTriangle, Navigation, Shield, Star, Flag,
 } from "lucide-react";
 import { ADMIN_TABS, STATUS_CONFIG, CONNECTOR_STATUS_CONFIG, activityStyle } from "@/lib/constants";
@@ -57,6 +57,7 @@ export default function AdminPage() {
   const [connectorModal, setConnectorModal] = useState<Connector | null | "new">(null);
   const [deleteConfirm, setDeleteConfirm] = useState<{ type: string; id: string; name: string } | null>(null);
   const [customerQuery, setCustomerQuery] = useState<{ phone?: string; email?: string } | null>(null);
+  const [copiedToken, setCopiedToken] = useState<string | null>(null);
 
   // ── Connector availability checker ──
   const [availabilityDate, setAvailabilityDate] = useState(() => new Date().toISOString().split("T")[0]);
@@ -553,17 +554,42 @@ export default function AdminPage() {
                                 {b.connector?.name ?? <span className="text-[#D97706] text-[11px]">Unassigned</span>}
                               </td>
                               <td className="px-4 py-3">
-                                {b.otp && (b.status === "CONFIRMED" || b.status === "IN_PROGRESS") ? (
+                                {b.otp && !b.otpVerifiedAt && (b.status === "CONFIRMED" || b.status === "IN_PROGRESS") ? (
                                   <div className="flex flex-col gap-1">
-                                    <div className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold font-mono ${b.otpVerifiedAt ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                                      {b.otpVerifiedAt ? "✓" : "OTP:"} {b.otp}
+                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold font-mono bg-amber-100 text-amber-700 w-fit">
+                                      OTP: {b.otp}
                                     </div>
-                                    {!b.otpVerifiedAt && (
+                                    <a
+                                      href={`https://wa.me/${b.patientPhone.replace(/\D/g,"")}?text=${encodeURIComponent(`Hi, your KinZo Care booking ${b.ref} is confirmed!\n\nYour OTP: *${b.otp}*\n\nShare this with your connector when they arrive.\n\nTrack your visit: ${typeof window !== "undefined" ? window.location.origin : ""}/track/${b.ref}`)}`}
+                                      target="_blank" rel="noopener noreferrer"
+                                      className="text-[10px] text-[#25D366] hover:underline">Share via WA</a>
+                                  </div>
+                                ) : b.otpVerifiedAt && b.familyToken ? (
+                                  // Visit has started (OTP verified) — the connector token is
+                                  // internal only, but the family tracking link is exactly what
+                                  // staff need on hand to relay to a customer over a call.
+                                  <div className="flex flex-col gap-1">
+                                    <div className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-bold text-emerald-700 bg-emerald-100 w-fit">
+                                      ✓ Visit started
+                                    </div>
+                                    <div className="flex items-center gap-1">
                                       <a
-                                        href={`https://wa.me/${b.patientPhone.replace(/\D/g,"")}?text=${encodeURIComponent(`Hi, your KinZo Care booking ${b.ref} is confirmed!\n\nYour OTP: *${b.otp}*\n\nShare this with your connector when they arrive.\n\nTrack your visit: ${typeof window !== "undefined" ? window.location.origin : ""}/track/${b.ref}`)}`}
+                                        href={`${typeof window !== "undefined" ? window.location.origin : ""}/family/${b.familyToken}`}
                                         target="_blank" rel="noopener noreferrer"
-                                        className="text-[10px] text-[#25D366] hover:underline">Share via WA</a>
-                                    )}
+                                        className="text-[10px] text-[#2AB5A0] hover:underline">Tracking link</a>
+                                      <button
+                                        type="button"
+                                        title="Copy tracking link"
+                                        onClick={() => {
+                                          const link = `${window.location.origin}/family/${b.familyToken}`;
+                                          navigator.clipboard.writeText(link);
+                                          setCopiedToken(b.familyToken!);
+                                          setTimeout(() => setCopiedToken(null), 1500);
+                                        }}
+                                        className="text-[#9CA3AF] hover:text-[#2AB5A0] transition-colors">
+                                        {copiedToken === b.familyToken ? <CheckCircle2 size={11} /> : <Copy size={11} />}
+                                      </button>
+                                    </div>
                                   </div>
                                 ) : (
                                   <span className="text-[11px] text-[#9CA3AF] capitalize">{b.source ?? "—"}</span>
