@@ -5,6 +5,7 @@ import {
   CheckCircle2, Clock, MapPin, Phone, Loader2, AlertTriangle, Star, Send, Flag,
   Navigation, UserRound, ShieldCheck,
 } from "lucide-react";
+import { fetchWithRetry } from "@/lib/fetch-retry";
 
 interface Checkpoint { id: string; type: string; notes?: string | null; createdAt: string }
 
@@ -66,19 +67,39 @@ export default function FamilyPage({ params }: { params: { token: string } }) {
   const [reportState, setReportState] = useState<"idle" | "saving" | "done">("idle");
 
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  // Tracks whether we already have data on screen, without adding `data`
+  // itself to load()'s dependencies (that would reset the poll interval's
+  // timer on every successful fetch instead of holding a steady 30s cadence).
+  const hasDataRef = useRef(false);
 
   const load = useCallback(async () => {
+    // Retries a transient failure on its own before giving up. If we
+    // already have data on screen, a single failed poll keeps showing that
+    // last-known-good state instead of yanking it away to an error screen —
+    // the next poll 30s later, or an earlier retry here, recovers on its
+    // own for exactly the kind of brief blip a mobile connection has.
+    const res = await fetchWithRetry(`/api/booking-by-family-token?token=${token}`);
+    if (!res) {
+      if (!hasDataRef.current) setError(true);
+      setLoading(false);
+      return;
+    }
+    if (res.status === 410) {
+      setExpired(true);
+      setLoading(false);
+      if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
+      return;
+    }
+    if (!res.ok) {
+      // A genuinely invalid token (404) is permanent even with prior data.
+      if (res.status === 404 || !hasDataRef.current) setError(true);
+      setLoading(false);
+      return;
+    }
     try {
-      const res = await fetch(`/api/booking-by-family-token?token=${token}`);
-      if (res.status === 410) {
-        setExpired(true);
-        setLoading(false);
-        if (pollRef.current) { clearInterval(pollRef.current); pollRef.current = null; }
-        return;
-      }
-      if (!res.ok) { setError(true); setLoading(false); return; }
       const fresh: FamilyData = await res.json();
       setData(fresh);
+      hasDataRef.current = true;
       setError(false);
       // Nothing more will change once the visit is complete — stop polling.
       if (fresh.status === "COMPLETED" && pollRef.current) {
@@ -86,7 +107,7 @@ export default function FamilyPage({ params }: { params: { token: string } }) {
         pollRef.current = null;
       }
     } catch {
-      setError(true);
+      if (!hasDataRef.current) setError(true);
     }
     setLoading(false);
   }, [token]);

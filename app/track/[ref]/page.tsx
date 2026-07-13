@@ -6,6 +6,7 @@ import {
   CheckCircle2, MapPin, Navigation, Phone, AlertTriangle, Loader2, Clock,
   ShieldCheck, Satellite, WifiOff, ChevronRight,
 } from "lucide-react";
+import { fetchWithRetry } from "@/lib/fetch-retry";
 
 interface BookingInfo {
   ref: string;
@@ -88,7 +89,12 @@ export default function TrackPage({ params }: { params: { ref: string } }) {
 
     async function load() {
       try {
-        const res = await fetch(`/api/booking-by-token?token=${connectorToken}`);
+        // Retries on its own for a transient network blip or server hiccup —
+        // this used to fetch exactly once, so any brief failure permanently
+        // stranded the connector on an error screen with no way to recover
+        // short of manually reloading, right when they need this page most.
+        const res = await fetchWithRetry(`/api/booking-by-token?token=${connectorToken}`);
+        if (!res) { setStage("not_found"); return; }
         if (res.status === 404 || res.status === 401) { setStage("invalid_link"); return; }
         if (!res.ok) { setStage("not_found"); return; }
         const b: BookingInfo = await res.json();
