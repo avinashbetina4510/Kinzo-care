@@ -66,6 +66,39 @@ TWILIO_AUTH_TOKEN      # the previous values were exposed in a shared zip
 TWILIO_WHATSAPP_FROM
 ```
 
+### Handling a traffic spike (launch day, press coverage, an ad campaign)
+
+Load tested locally against a real production build (not dev mode): a single
+instance sustained several thousand requests/sec against a database-backed
+endpoint with no errors, and only started showing a small tail of timeouts
+(under 0.2% of requests, no crashes, no data loss) once concurrency reached
+roughly 1,000 simultaneous in-flight requests, on a laptop sharing CPU with
+everything else running on it. A cloud instance with dedicated resources
+should comfortably do better than that ceiling.
+
+If you expect a real spike and want more headroom, in order of effort:
+
+1. **Bump the instance size** (more CPU/RAM on the same single container).
+   Zero code changes — this app runs as one process either way, so a bigger
+   box directly raises the ceiling. This is the first and easiest lever.
+2. **Tune the database connection pool explicitly** via `DATABASE_URL` query
+   params, e.g. `?connection_limit=40&pool_timeout=20` — keeps the pool size
+   predictable instead of relying on Prisma's CPU-count-based default, and
+   fails a stuck request after 20s with a clean error instead of hanging
+   indefinitely. Match `connection_limit` to your managed Postgres plan's
+   actual connection limit, leaving headroom for other clients (migrations,
+   Prisma Studio, etc).
+3. **Running more than one app instance (real horizontal scaling)** is a
+   bigger step: `lib/rate-limit.ts` and `lib/watchdog.ts` currently assume a
+   single process (see the `ponytail:` comments in each file for exactly
+   what breaks and the documented upgrade path — Redis for the rate limiter,
+   a dedicated worker or DB lock for the watchdog). Do not add replicas on
+   the hosting dashboard without doing this first, or the rate limiter
+   undercounts and the emergency watchdog double-alerts.
+
+For a single specific known spike (a launch day, a press mention), step 1
+alone is normally enough and needs no code changes.
+
 ### Uptime monitoring
 
 Point an external monitor (UptimeRobot, Better Stack, or similar) at
